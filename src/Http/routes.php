@@ -1,5 +1,7 @@
 <?php
 
+/** @var \Illuminate\Routing\Router $router */
+
 $router->group([
     "middleware" => "auth",
     "namespace" => "Views",
@@ -10,23 +12,20 @@ $router->group([
     ]);
 });
 
+
 $router->group([
-    "middleware" => "auth", #eingeloggt
+    "middleware" => "auth",
     "namespace" => "Api",
 ], function ($router) {
     $router->get("ptp/jobs/{id}/review", [
         "as" => "ptp-review",
         "uses" => "PtpReviewController@showReviewPage",
     ]);
-    $router->get("ptp/patches/{uuid}/{id}/{type?}", [ "as" => "ptp-patch", "uses" => "PtpReviewController@showPatch",]);
-
-
-
+    $router->get("ptp/patches/{uuid}/{id}/{type?}", [
+        "as" => "ptp-patch",
+        "uses" => "PtpReviewController@showPatch",
+    ]);
 });
-#http://localhost:8000/ptp/jobs/61/review
-
-
-
 
 
 $router->group([

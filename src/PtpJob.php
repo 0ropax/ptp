@@ -4,7 +4,7 @@ namespace Biigle\Modules\Ptp;
 
 use Biigle\Volume;
 use Illuminate\Database\Eloquent\Model;
-use Biigle\ImageAnnotation;
+
 
 /**
  * Each point-to-polygon conversion for a volume is represented as a PTP job.
@@ -26,7 +26,7 @@ class PtpJob extends Model {
     ];
 
     /**
-     * All submitted options in the ptp job form are saved and casted to an array.
+     * All submitted options in the PTP job form are saved and cast to an array.
      *
      * @var string[]
      */

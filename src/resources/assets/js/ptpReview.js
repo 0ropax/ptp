@@ -1,4 +1,4 @@
-import {Sidebar,SidebarTab, LabelTrees} from "./import.js";
+import { Sidebar, SidebarTab, LabelTrees } from "./import.js";
 
 import PtpPatchGrid from "./ptpPatchGrid.vue";
 import PtpJob from "./api/ptpJob.js";
@@ -11,53 +11,41 @@ export default {
         labelTrees: LabelTrees,
     },
 
+
     data() {
         return {
-            jobId: null,
-            volumeId:null,
-            annotations: [],
-            jobStatus: null,
+            jobId: biigle.$require("ptp.jobId"),
+            volumeId: biigle.$require("ptp.volumeId"),
+            annotations: biigle.$require("ptp.annotations"),
+            jobStatus: biigle.$require("ptp.jobStatus"),
+            labelTrees: biigle.$require("ptp.labelTrees"),
             selectedLabel: null,
-            labelTrees: [],
             unsavedChangesFlag: false,
-            userIsNotGuest: biigle.$require("ptp.userIsNotGuest"),
+            userCanEditVolume: biigle.$require("ptp.userCanEditVolume"),
         };
     },
 
     created() {
-        this.jobId = biigle.$require("ptp.jobId");
-        this.volumeId = biigle.$require("ptp.volumeId");
-        this.annotations = biigle.$require("ptp.annotations");
-        this.jobStatus = biigle.$require("ptp.jobStatus");
-        this.labelTrees = biigle.$require("ptp.labelTrees");
-
+        // Show which proposals have been saved or dismissed
         if (this.jobStatus === "review-completed") {
             this.annotations.forEach(annotation => {
-               /* console.log("PTP_ANNOTATIONS", this.annotations);
-                console.log("PTP_COUNT", this.annotations.length);*/
                 annotation.rejected = annotation.annotation_id === null;
             })
         }
     },
 
+
     methods: {
-
         handleSelect(annotation) {
-
             if (this.locked) {
                 return;
             }
 
             this.unsavedChangesFlag = true;
-
             annotation.rejected = !annotation.rejected;
-
-            //PATCH api / v1/ptp-annotations/{annoi,id}
         },
 
         finishReviewPtp() {
-
-
             const rejectedIds = [];
 
             for (const annotation of this.annotations) {
@@ -65,43 +53,35 @@ export default {
                     rejectedIds.push(annotation.id);
                 }
             }
-       /*     console.log(rejectedIds);*/
 
-            if (confirm("Are you sure that you want to finish this review? Your selection will be saved and cannot be changed afterwards." +
+            if (confirm("Are you sure you want to finish the review? Your selection will be saved and cannot be changed afterwards." +
                 "\n\nPress OK to continue saving.")) {
-                PtpJob.review({id: this.jobId}, {rejected: rejectedIds})
-                    .then((response) => {
+
+                PtpJob.review({ id: this.jobId }, { rejected: rejectedIds })
+                    .then(() => {
                         this.unsavedChangesFlag = false;
                         window.location.reload();
+                    })
+                    .catch(() => {
+                        alert("The PTP job could not be saved successfully. An error occurred or it was deleted in the mean time. Please return to the PTP main page.")
                     });
-
             }
         },
 
-        handleSelectedLabel(label) {
-            this.selectedLabel = label;
-        },
-
-        handleDeselectedLabel() {
-            this.selectedLabel = null;
-        },
-
         deletePtpJob() {
-            if (confirm("Are you sure that you want to delete this job?\n\nPress OK to delete the job and its polygon proposals. The source annotations will not be removed.")) {
-                PtpJob.destroy( {  id:this.jobId})
+            if (confirm("Are you sure you want to delete this job?\n\nPress OK to delete the job and its polygon proposals. " +
+                "The source annotations will not be removed.")) {
+
+                PtpJob.destroy( { id:this.jobId })
                     .then((response) => {
                         this.unsavedChangesFlag = false;
 
-                        sessionStorage.setItem("ptpJobDeleted", response.body/*.message*/);
+                        sessionStorage.setItem("ptpJobDeleted", response.body);
 
                         window.location.href = `/volumes/${this.volumeId}/ptp`
-                     /*   response("PTP job was deleted successfully",200);*/
 
-
-                        //Mesage
                     })
-                    .catch((error) => {
-                    //error message
+                    .catch(() => {
                       alert("The PTP job could not be deleted successfully.")
                 });
             }
@@ -110,19 +90,17 @@ export default {
         },
 
         messageBeforePageExit(event) {
-            if (this.jobStatus === "waiting-for-review" && this.unsavedChangesFlag == true) {
+            if (this.jobStatus === "waiting-for-review" && this.unsavedChangesFlag === true) {
                 event.preventDefault();
                 event.returnValue = "";
             }
         },
-
-
-
     },
+
 
     computed: {
         locked() {
-            return !this.userIsNotGuest || this.jobStatus !== "waiting-for-review";
+            return !this.userCanEditVolume || this.jobStatus !== "waiting-for-review";
         },
 
         filteredAnnotations() {
@@ -144,16 +122,11 @@ export default {
 
 
     mounted() {
-
-        window.addEventListener('beforeunload', this.messageBeforePageExit);
-
+        window.addEventListener("beforeunload", this.messageBeforePageExit);
     },
 
     beforeUnmount() {
         window.removeEventListener("beforeunload", this.messageBeforePageExit);
     },
 
-
 };
-
-

@@ -8,8 +8,29 @@ A BIIGLE module for point to polygon conversion.
 
 1. Run `composer require biigle/ptp`.
 2. Install the Python dependencies with `pip install -r requirements.txt`.
-2. Add `Biigle\Modules\Ptp\PtpServiceProvider::class` to the `providers` array in `config/app.php`.
-3. Run `php artisan vendor:publish --tag=public` to refresh the public assets of the modules. Do this for every update of this module.
+3. Add `Biigle\Modules\Ptp\PtpServiceProvider::class` to the `providers` array in `config/app.php`.
+4. Run `php artisan vendor:publish --tag=public` to refresh the public assets of the modules. Do this for every update of this module.
+5. Run `docker-compose exec app php artisan migrate` to create the new database tables.
+6. Configure a storage disk for PTP patches and their SVG overlays. Set the `PTP_PATCH_STORAGE_DISK` variable in the `.env` file to the name of this storage disk. 
+   The content of the storage disk should be publicly accessible. Example for local disk in `config/filesystems.php`:
+    ```php
+    // PTP_PATCH_STORAGE_DISK
+    'ptp' => [
+        'driver' => 'local',
+        'root' => storage_path('app/public/ptp-patches'),
+        'url' => env('APP_URL').'/storage/ptp-patches',
+        'visibility' => 'public',
+    ],
+    ```
+   This requires the link `storage -> ../storage/app/public` in the `public` directory.
+   If the link has not been created before (e.g. during the setup of MAIA), you can create it by running ``` php artisan storage:link```.
+    
+    Set the following variable in `.env` (optional, as "ptp" is already the default):
+
+    ```dotenv
+   PTP_PATCH_STORAGE_DISK=ptp
+   ```
+   
 
 ## Configuration
 

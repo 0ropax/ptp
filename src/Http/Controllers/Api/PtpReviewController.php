@@ -1,28 +1,29 @@
 <?php
+
 namespace Biigle\Modules\Ptp\Http\Controllers\Api;
 
 use Biigle\Http\Controllers\Api\Controller;
 use Biigle\ImageAnnotation;
 use Biigle\ImageAnnotationLabel;
 use Biigle\Modules\Ptp\PtpJob;
+use Biigle\Modules\Ptp\PtpAnnotation;
 use Biigle\Project;
 use Biigle\Role;
 use Biigle\Shape;
+use Biigle\LabelTree;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Biigle\LabelTree;
 use Illuminate\Support\Facades\Storage;
-use Biigle\Modules\Ptp\PtpAnnotation;
 
 
 /**
- *
+ * Handles the PTP job reviews and job deletion.
  */
 class PtpReviewController extends Controller {
 
     /**
-     *
+     * Return the PTP annotations and label tree based on the permission of the user.
      *
      * @param Request $request
      * @param int $id
@@ -70,22 +71,19 @@ class PtpReviewController extends Controller {
         $ptpAnnotations = PtpAnnotation::where("ptp_job_id", $id)
             ->with(["image", "label"])
             ->get();
-            //with noch am besten statt join für performance, weil image uuid sowieso für die thumbns nötig
 
 
-        return view('ptp::review', compact (
+        return view('ptp::review', compact(
             "ptpJob",
             "volume",
             "ptpAnnotations",
             "labelTrees"));
-
     }
 
 
-    //zieht bilder ausm ptp storage, liefert aus
 
     /**
-     *
+     * Manages the patch for the PTP annotations, both image and SVG overlay.
      *
      * @param Request $request
      * @param string $uuid
@@ -105,7 +103,7 @@ class PtpReviewController extends Controller {
         }
 
         if ($image->uuid !== $uuid) {
-            abort(Response::HTTP_NOT_FOUND);
+            abort(404);
         }
 
         if ($type === "svg") {
@@ -117,13 +115,20 @@ class PtpReviewController extends Controller {
         $prefix = fragment_uuid_path($uuid);
         $path = "{$prefix}/{$id}.{$format}";
 
-        return Storage::disk(config('ptp.patch_storage_disk'))->response($path); //targetDisk string machen TODO
+        return Storage::disk(config('ptp.patch_storage_disk'))->response($path);
 
     }
 
 
+    /**
+     * Saves accepted polygon proposals to permanent ImageAnnotations.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     * @throws \Throwable
+     */
     public function review(Request $request, int $id) {
-        \Log::info("PTP_REVIEW_REJECTED", ["jobid" => $id, "rejected" => $request->input("rejected")]);
 
         $ptpJob = PtpJob::findOrFail($id);
         $volume = $ptpJob->volume;
@@ -132,85 +137,86 @@ class PtpReviewController extends Controller {
             $this->authorize("edit-in", $volume);
         }
 
+        // Checks if the rejected annotation IDs are in the right format.
+        $rejIds = $request->input("rejected");
 
-        $rejIds = $request->input("rejected", []); //array noch sichern? TODO !
+        if (!is_array($rejIds)) {
+            abort(400, "Rejected IDs should be an array.");
+        }
+
+        foreach ($rejIds as $rejId) {
+            if (!is_int($rejId)) {
+                abort(400, "Rejected IDs should be integers.");
+            }
+        }
 
 
-
-        //das auch noch sichern?
         $result = DB::transaction(function () use ($id, $rejIds, $request) {
             $accepted = 0;
-     /*       $skippedDeleted = 0;
-            $skippedUnlabeled = 0;*/
-            $skippedUnlabeled = 0;
 
             $job = PtpJob::where("id", $id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-
-            if($job->status !== "waiting-for-review") {
-                abort(409);
+            if ($job->status !== "waiting-for-review") {
+                abort(400);
             }
 
-
-
-
-            $accepThumbnails = PtpAnnotation::where("ptp_job_id", $id)
+            $acceptedAnnotations = PtpAnnotation::where("ptp_job_id", $id)
                 ->whereNotIn("id", $rejIds)
+                ->with("label")
                 ->get();
 
+            $polygonShapeId = Shape::polygon()->id;
 
-            foreach ($accepThumbnails as $accTh) {
-                if ($accTh->label === null) {
-                    $skippedUnlabeled++;
+            // Saves accepted polygon proposals as permanent ImageAnnotations
+            foreach ($acceptedAnnotations as $ptpAnnotation) {
+                // If the label of an annotation has been deleted before it was saved permanently, skip this annotation
+                if ($ptpAnnotation->label === null) {
                     continue;
                 }
 
-                \Log::info("PTP_annoDB", []);
-                $imageAnno = new ImageAnnotation();
+                $imageAnnotation = new ImageAnnotation();
+                $imageAnnotation->points = $ptpAnnotation->points;
+                $imageAnnotation->image_id = $ptpAnnotation["image_id"];
+                $imageAnnotation->shape_id = $polygonShapeId;
+                $imageAnnotation->save();
 
-                $imageAnno->points = $accTh->points;
-                $imageAnno->image_id = $accTh["image_id"];
-                $imageAnno->shape_id = Shape::polygon()->id;
+                $ptpAnnotation->annotation_id = $imageAnnotation->id;
+                $ptpAnnotation->save();
 
-                $imageAnno->save();
-
-                $accTh->annotation_id = $imageAnno->id;
-                $accTh->save();
-
-
-                \Log::info("PTP_annoLabelsDB", []);
-
-
-                $imageAnnoL = new ImageAnnotationLabel();
-
-                $imageAnnoL->annotation_id = $imageAnno->id;
-
-                $imageAnnoL->label_id = $accTh["label_id"];
-
-                $imageAnnoL->user_id = $request->user()->id;
-
-                $imageAnnoL->confidence = 1.0;
-                $imageAnnoL->save();
+                $imageAnnotationLabel = new ImageAnnotationLabel();
+                $imageAnnotationLabel->annotation_id = $imageAnnotation->id;
+                $imageAnnotationLabel->label_id = $ptpAnnotation["label_id"];
+                $imageAnnotationLabel->user_id = $request->user()->id;
+                $imageAnnotationLabel->confidence = 1.0;
+                $imageAnnotationLabel->save();
 
                 $accepted++;
-
-
             }
 
-            $job->status ="review-completed";
+            $job->status = "review-completed";
             $job->save();
 
-            return [ "accepted" => $accepted, "skipped_unlabeled" => $skippedUnlabeled /*"skipped_deleted" => $skippedDeleted, "skipped_unlabeled" => $skippedUnlabeled*/];
+            return [
+                "accepted" => $accepted
+            ];
 
-            });
+        });
 
         return response()->json($result);
-
     }
 
 
+    /**
+     * Deletes a PTP job and cleans up its patch files.
+     * A job can only be deleted when its review hasn't been saved or when the job has failed.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return
+     * @throws \Throwable
+     */
     public function destroy(Request $request, int $id) {
 
         $ptpJob = PtpJob::findOrFail($id);
@@ -221,38 +227,43 @@ class PtpReviewController extends Controller {
             $this->authorize("edit-in", $volume);
         }
 
-        if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "failed") {
-          /*  $ptpJob->delete();*/
-            $ptpAnnotations = $ptpJob->annotations()->with("image")->get();
 
-            $ptpJob->delete();
+        $ptpAnnotations = DB::transaction(function () use ($id) {
 
-            foreach ($ptpAnnotations  as $ptpAnnotation) {
+            $ptpJob = PtpJob::where("id", $id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-                $prefix= fragment_uuid_path($ptpAnnotation->image->uuid);
-                /*$path = "{$prefix}/{$uuidPref}.{$format}";*/
-                $format = config("largo.patch_format");
-                $path = "{$prefix}/{$ptpAnnotation->id}.{$format}";
+            if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "failed") {
 
-                $svgPath = "{$prefix}/{$ptpAnnotation->id}.svg";
+                $ptpAnnotations = $ptpJob->annotations()
+                    ->with("image")
+                    ->get();
 
-                Storage::disk(config("ptp.patch_storage_disk"))->delete([$path, $svgPath]);
+                $ptpJob->delete();
 
+                return $ptpAnnotations;
 
+            } else {
+                abort(403, "The job cannot be deleted in this state. ");
             }
 
-            return response("PTP job was deleted successfully",200);
+        });
 
+        $format = config("largo.patch_format");
+        $disk = Storage::disk(config("ptp.patch_storage_disk"));
 
+        foreach ($ptpAnnotations as $ptpAnnotation) {
 
-        } else {
-            abort(400, "The job cannot be deleted in this state. ");
+            $prefix = fragment_uuid_path($ptpAnnotation->image->uuid);
+            $path = "{$prefix}/{$ptpAnnotation->id}.{$format}";
+            $svgPath = "{$prefix}/{$ptpAnnotation->id}.svg";
 
+            $disk->delete([$path, $svgPath]);
         }
 
+        return response("PTP job was deleted successfully", 200);
 
     }
-
-
 
 }

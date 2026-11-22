@@ -1,9 +1,10 @@
 <script>
-import {ImageGrid} from './import.js';
-import Image from './ptpPatchGridImage.vue';
+
+import { ImageGrid } from "./import.js";
+import Image from "./ptpPatchGridImage.vue";
 
 /**
- * A variant of the image grid used for the dismiss step of Largo
+ * A variant of the image grid used to display the PTP proposal thumbnails with their SVG overlays.
  *
  * @type {Object}
  */

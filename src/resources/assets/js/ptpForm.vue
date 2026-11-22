@@ -27,8 +27,7 @@
                     <input type="radio"
                            name="converted_points_sam"
                            value="ignored"
-                           v-model="convertedPointsSam"
-                           checked>
+                           v-model="convertedPointsSam">
                     <strong>Ignore already converted points</strong>
                     <span class="help-block">
                         Only converts the points which do not have an accepted permanent polygon. Previously failed
@@ -50,7 +49,7 @@
                 class="btn btn-success pull-right"
                 type="button"
                 :title="ptpButtonTitle"
-                :disabled="loading || !userIsNotGuest"
+                :disabled="loading || !userCanEditVolume"
                 @click="sendPtpRequest">
 
                 <loader :active="loading"></loader>
@@ -60,8 +59,8 @@
         <p v-if="isJobRunning" class="text-info">
             The job was submitted. You will be notified when it is finished.
         </p>
-        <p v-if="!userIsNotGuest" class="text-muted">
-            You don't have permission to start a PTP conversion job for this volume.
+        <p v-if="!userCanEditVolume" class="text-muted">
+            You don't have the permission to start a PTP conversion job for this volume.
         </p>
     </div>
 
@@ -70,7 +69,7 @@
 
 <script>
 import PtpJobApi from "./api/ptpJob.js";
-import {  handleErrorResponse, LoaderMixin  } from "./import.js";
+import { handleErrorResponse, LoaderMixin } from "./import.js";
 
 export default {
 
@@ -82,7 +81,7 @@ export default {
             convertedPointsSam: "ignored",
             totalPointCount: biigle.$require("ptp.totalPointCount"),
             remainingPointCount: biigle.$require("ptp.remainingPointCount"),
-            userIsNotGuest: biigle.$require("ptp.userIsNotGuest"),
+            userCanEditVolume: biigle.$require("ptp.userCanEditVolume"),
         };
     },
 
@@ -105,7 +104,7 @@ export default {
 
             this.startLoading();
 
-            PtpJobApi.save({ id: this.volumeId }, {  converted_points_sam: this.convertedPointsSam})
+            PtpJobApi.save({ id: this.volumeId }, { converted_points_sam: this.convertedPointsSam })
                 .then(() => {
                     window.location.reload();
                 })
@@ -131,7 +130,6 @@ export default {
             biigle.$require("messages").success(message);
             sessionStorage.removeItem("ptpJobDeleted");
         }
-
 
     },
 };

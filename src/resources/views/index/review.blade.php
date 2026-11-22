@@ -4,38 +4,34 @@
 <div class="sidebar-container__content ptp-content">
 
     @if ($ptpJob->status === "failed")
-
         <div class="ptp-content-message">
             <div class="ptp-status ptp-status--failed">
-                {{-- <span class="fa-stack fa-3x" title="PTP job failed">--}}
                 <span class="fa-stack fa-2x" title="Job failed">
-                            <i class="fas fa-circle fa-stack-2x"></i>
-                            <i class="fas fa-hat-wizard fa-stack-1x fa-inverse"></i>
-                     </span>
-
+                    <i class="fas fa-circle fa-stack-2x"></i>
+                    <i class="fas fa-hat-wizard fa-stack-1x fa-inverse"></i>
+                </span>
             </div>
+
             <p class="text-danger lead">
-               {{-- <strong>--}} The PTP conversion job has failed.{{--</strong>--}}
+               The PTP conversion job has failed.
             </p>
         </div>
     @else
-
-    <ptp-patch-grid
-        v-if="jobStatus === 'waiting-for-review' || jobStatus === 'review-completed'"
-        :images="filteredAnnotations"
-        empty-url="{{ asset(config("thumbnails.empty_url")) }}"
-        :selectable="true"
-        selected-icons="times"
-        v-on:select="handleSelect">
-    </ptp-patch-grid>
-
+        <ptp-patch-grid
+            v-if="jobStatus === 'waiting-for-review' || jobStatus === 'review-completed'"
+            :images="filteredAnnotations"
+            empty-url="{{ asset(config("thumbnails.empty_url")) }}"
+            :selectable="!locked"
+            v-on:select="handleSelect">
+        </ptp-patch-grid>
     @endif
 
-    @if($ptpJob->status !== "pending" && $ptpJob->status !== "in-progress")
+
+    <!--- Label Tree Sidebar tab --->
+    @if($ptpJob->status === "waiting-for-review" || $ptpJob->status === "review-completed")
         <div v-if="selectedLabel && filteredAnnotations.length === 0"
              v-cloak
-             class="text-info"
-             style="position:absolute; top: 50%; left:50%; transform: translate(-50%, -50%);">
+             class="text-info position-text-in-grid">
             There are no annotations with the label <strong v-text="selectedLabel.name"></strong>.
         </div>
     @endif
@@ -44,45 +40,35 @@
 
 
 
-
-
 <sidebar v-cloak open-tab="information">
 
-
+    <!--- Information Table Sidebar tab --->
     <sidebar-tab
         name="information"
         icon="info-circle"
         title="Job information">
 
         <div class="sidebar-tab__content">
-            <div>
             <p>
                 Job #{{  $ptpJob->id  }}
 
-
                 @if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "review-completed")
                     <span class="label label-success">conversion finished</span>
-
-                <br>
-                    created <span title="{{$ptpJob->created_at->toIso8601String()}}">{{$ptpJob->created_at->diffForHumans()}}. </span>
-                    <br>
-
-
-                <br>
-                    Status: {{  $ptpJob->status }}
-
                 @elseif($ptpJob->status === "failed" )
                     <span class="label label-failed">conversion failed</span>
                 @else
                     <span class="label label-default">not finished</span>
                 @endif
-
             </p>
 
+            <p>
+                created
+                <span title="{{$ptpJob->created_at->toIso8601String()}}">{{$ptpJob->created_at->diffForHumans()}}.</span>
+            </p>
 
-
-
-
+            <p>
+                Status: {{  $ptpJob->status }}
+            </p>
 
 
             <table class="table">
@@ -94,13 +80,9 @@
 
                 <tbody>
 
-
-
-
-
                 <tr>
                     <td>
-                        Ignore previous conversions?
+                        Ignore already converted points?
                     </td>
 
                     <td class="text-right">
@@ -110,9 +92,7 @@
                             <code>no</code>
                         @endif
                     </td>
-
                 </tr>
-
 
                 <tr>
                     <td>
@@ -120,41 +100,36 @@
                     </td>
 
                     <td class="text-right">
-
                         <code> {{  $ptpAnnotations->count() }} </code>
                     </td>
-
                 </tr>
 
-                @if ($ptpAnnotations->count() <= 0)
-                    <tr>
-                        <td colspan="2" class="text-muted">
-                            No polygons could begenerated for this job.
-                        </td>
-                    </tr>
+                @if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "failed")
+                    @if ($ptpAnnotations->count() <= 0)
+                        <tr>
+                            <td colspan="2" class="text-muted">
+                                No polygons could be generated for this job.
+                            </td>
+                        </tr>
+                    @endif
                 @endif
-
-
 
                 </tbody>
             </table>
 
-            </div>
-
-
-{{--             FINISH REVIEW--}}
-
+            <!--- Finish the PTP job Button --->
             <button
                 type="button"
                 class="btn btn-success btn-block"
                 style="margin-bottom: 10px;"
                 @click="finishReviewPtp"
                 :disabled="locked"
-                @disabled($ptpJob->status !== "waiting-for-review")
                 @if($ptpJob->status === "review-completed")
                     title="This job has already been reviewed"
                 @elseif($ptpJob->status === "pending" || $ptpJob->status === "in-progress")
                     title="Please wait for the conversion job to finish"
+                @elseif($ptpJob->status === "failed")
+                    title="This job cannot be reviewed because the conversion job failed."
                 @endif
                 >
                 Finish review
@@ -162,65 +137,55 @@
 
 
 
-            <!--- JOB LSÖCHEN   --->
-
+            <!--- Delete the PTP job Button --->
             @if ($ptpJob->status === "pending" || $ptpJob->status === "in-progress")
                 <button class="btn btn-danger" type="button" title="The job cannot be deleted while the conversion is running" disabled> Delete this job </button>
 
             @elseif ($ptpJob->status === "review-completed")
                 <button class="btn btn-danger" type="button" title="The job cannot be deleted after the review was finished" disabled> Delete this job </button>
             @else
-
                 <div>
                     <button class="btn btn-danger"
                             @click="deletePtpJob"
-                            :disabled="!userIsNotGuest"
-                            type="submit">Delete this job</button>
+                            :disabled="!userCanEditVolume"
+                            type="button">Delete this job</button>
                 </div>
             @endif
 
-
-
-            <p v-if="!userIsNotGuest" class="text-muted">
-                <br>
-                You don't have the permission to start or delete a PTP job for this volume.
+            <!--- Permissions --->
+            <p
+                v-if="!userCanEditVolume"
+                class="text-muted">
+                You don't have the necessary permissions for this volume to delete this PTP job or review its proposals.
             </p>
 
-
         </div>
-
-
 
     </sidebar-tab>
 
 
+    <!--- Label Tree Sidebar --->
     <sidebar-tab
         name="label"
         icon="tags"
         title="Label trees">
 
-        {{--<p> IRGENDWAS </p>--}}
-
-
-
         <label-trees
-            {{--:trees="dataLabelTrees"--}}
             :trees="labelTrees"
             :show-favourites="true"
-            v-on:select="handleSelectedLabel"
-            v-on:deselect="handleDeselectedLabel"
-            v-on:clear="handleDeselectedLabel">
+            @select="selectedLabel = $event"
+            @deselect="selectedLabel = null"
+            @clear="selectedLabel = null">
         </label-trees>
-
-
     </sidebar-tab>
-
 
 </sidebar>
 
+
+
 @push("styles")
 
-<style scoped>
+<style>
 
     .ptp-content {
         height: 100%;
@@ -237,18 +202,24 @@
         position: absolute;
         top: 0;
         left: 0;
-
         text-align: center;
-       /* padding-top: 270px;*/
     }
 
     .ptp-status {
         margin-bottom: 20px;
     }
+
     .ptp-status--failed {
         color: #d9524f;
     }
 
+    .position-text-in-grid {
+        position:absolute;
+        top: 50%;
+        left:50%;
+        transform: translate(-50%, -50%);
+    }
 
 </style>
+
 @endpush

@@ -19,6 +19,8 @@
         biigle.$declare("ptp.isRunning", @json(isset($volume->attrs["ptp_job_id"])));
         biigle.$declare("ptp.totalPointCount", @json($totalPointCount));
         biigle.$declare("ptp.remainingPointCount", @json($remainingPointCount));
+        biigle.$declare("ptp.userCanEditVolume", @json(auth()->user()->can("edit-in", $volume)));
+
     </script>
 
     {{  vite_hot(base_path('vendor/biigle/ptp/hot'), ['src/resources/assets/js/main.js'], 'vendor/ptp')  }}
@@ -71,7 +73,6 @@
     .ptp-status--failed {
         color: #d9534f;
     }
-
 
 </style>
 
