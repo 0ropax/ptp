@@ -5,13 +5,14 @@ namespace Biigle\Tests\Modules\Ptp\Jobs;
 use Biigle\Image;
 use Biigle\ImageAnnotation;
 use Biigle\ImageAnnotationLabel;
-use Biigle\Jobs\ProcessAnnotatedImage;
 use Biigle\Label;
 use Biigle\Modules\Ptp\Exceptions\PythonException;
 use Biigle\Modules\Ptp\Jobs\PtpJob;
 use Biigle\Shape;
 use Biigle\User;
 use Biigle\Volume;
+use Biigle\Modules\Ptp\PtpAnnotation;
+use Biigle\Modules\Ptp\PtpJob as PtpJobModel;
 use Exception;
 use File;
 use Queue;
@@ -25,6 +26,11 @@ class PtpJobTest extends TestCase
         parent::setUp();
 
         $this->volume = Volume::factory()->create();
+
+        $this->ptpJobEntry = PtpJobModel::create([
+            "volume_id" => $this->volume->id,
+            "status" => "pending",
+            "conversion_options" => ["already_converted_points" => "ignored"]]);
 
         $attrs = $this->volume->attrs;
         $this->uuid = Uuid::uuid4();
@@ -134,6 +140,7 @@ class PtpJobTest extends TestCase
             $this->volume,
             $this->user,
             $this->uuid,
+            $this->ptpJobEntry->id,
             false,
         );
 
@@ -161,6 +168,7 @@ class PtpJobTest extends TestCase
             $this->volume,
             $this->user,
             $this->uuid,
+            $this->ptpJobEntry->id,
             true,
             true,
         );
@@ -186,10 +194,10 @@ class PtpJobTest extends TestCase
 
     public function testPtpGenerateInputFile(): void
     {
-        $job = new MockPtpJob($this->volume, $this->user, $this->uuid);
+        $job = new MockPtpJob($this->volume, $this->user, $this->uuid, $this->ptpJobEntry->id,);
         try {
             $this->setUpAnnotations();
-            $imageData = $job->generateInputFile($this->volume->images());
+            $imageData = $job->generateInputFile($this->volume->images(), "ignored");
             $this->assertTrue(isset($imageData[$this->image->id]));
 
             $imageData[$this->image->id] = $imageData[$this->image->id]->pluck('id');
@@ -205,7 +213,7 @@ class PtpJobTest extends TestCase
             $this->assertEquals($this->inputFileContents, $json);
 
             //Case with empty image
-            $imageData = $job->generateInputFile(collect([$this->image3]));
+            $imageData = $job->generateInputFile(collect([$this->image3]), "ignored");
             $this->assertTrue(empty($imageData));
         } finally {
             File::delete($this->inputFile.'.json');
@@ -214,7 +222,7 @@ class PtpJobTest extends TestCase
 
     public function testPtpGenerateImageInputFile(): void
     {
-        $job = new MockPtpJob($this->volume, $this->user, $this->uuid);
+        $job = new MockPtpJob($this->volume, $this->user, $this->uuid, $this->ptpJobEntry->id,);
         try {
             $job->generateImageInputFile(['testPath', 'testPath2'], [$this->image, $this->image2]);
             $json = json_decode(File::get($this->inputFile.'_images.json'), true);
@@ -234,7 +242,7 @@ class PtpJobTest extends TestCase
         //Here we test that the real python script is called, fails and the PTP job is cleared
         $this->expectException(PythonException::class);
         $this->setUpAnnotations();
-        $job = new Mock2PtpJob($this->volume, $this->user, $this->uuid);
+        $job = new Mock2PtpJob($this->volume, $this->user, $this->uuid, $this->ptpJobEntry->id,);
         config(['ptp.python' => 'fake']);
         try {
             $job->handle();
@@ -254,25 +262,25 @@ class PtpJobTest extends TestCase
     public function testPtpUploadedAnnotations(): void
     {
         //Test that annotations are correctly uploaded by the uploadAnnotations method
-        $job = new MockPtpJob($this->volume, $this->user2, $this->uuid);
+        $job = new MockPtpJob($this->volume, $this->user2, $this->uuid, $this->ptpJobEntry->id,);
         $this->setUpAnnotations();
         try {
             $outputFileContent = [
                 [
-                    'annotation_id' => null,
+                    'annotation_id' => $this->imageAnnotation->id,
                     'points' => [1, 2, 3, 4, 5, 6],
                     'image_id' => $this->image->id,
                     'label_id' => $this->label->id,
                 ],
                 [
-                    'annotation_id' => null,
+                    'annotation_id' => $this->imageAnnotation2->id,
                     'points' => [1, 2, 3, 4, 5, 6],
                     'image_id' => $this->image2->id,
                     'label_id' => $this->label2->id,
                 ],
                 //This annotation should not be uploaded
                 [
-                    'annotation_id' => null,
+                    'annotation_id' => $this->imageAnnotation2->id,
                     'points' => null,
                     'image_id' => $this->image2->id,
                     'label_id' => $this->label2->id,
@@ -296,77 +304,17 @@ class PtpJobTest extends TestCase
 
             $job->uploadConvertedAnnotations();
 
-            $imageAnnotationValues = ImageAnnotation::whereIn('image_id', [$this->image->id, $this->image2->id])
-                ->whereNotIn('id', [$this->imageAnnotation->id, $this->imageAnnotation2->id, $this->fakeAnnotation->id])
-                ->select('id', 'points', 'image_id', 'shape_id')
-                ->get();
+            $annotations = PtpAnnotation::where("ptp_job_id", $this->ptpJobEntry->id)->get();
 
-            $ids = $imageAnnotationValues->pluck('id');
+            $this->assertCount(2, $annotations);
 
-            $this->assertEquals(2, count($ids));
+            // ignores the order of the array
+            $this->assertEqualsCanonicalizing([$this->imageAnnotation->id, $this->imageAnnotation2->id], $annotations->pluck("source_annotation_id")->all());
 
-            $expectedValue = [[
-                'id' => $ids[0],
-                'points' => [1, 2, 3, 4, 5, 6],
-                'image_id' => $this->image->id,
-                'shape_id' => Shape::polygonId(),
-            ], [
-                'id' => $ids[1],
-                'points' => [1, 2, 3, 4, 5, 6],
-                'image_id' => $this->image2->id,
-                'shape_id' => Shape::polygonId(),
-            ]];
+            foreach ($annotations as $annotation) {
+                $this->assertNull($annotation->annotation_id);
+            }
 
-            $this->assertEquals($expectedValue, $imageAnnotationValues->toArray());
-
-            $imageAnnotationLabelValues = ImageAnnotationLabel::whereIn('annotation_id', $ids)
-                ->select('label_id', 'user_id')
-                ->get()
-                ->toArray();
-
-            $expectedLabelValue = [
-                [
-                    'label_id' => $this->label->id,
-                    'user_id' => $this->user2->id
-                ],
-                [
-                    'label_id' => $this->label2->id,
-                    'user_id' => $this->user2->id
-                ]
-            ];
-            $this->assertEquals($expectedLabelValue, $imageAnnotationLabelValues);
-
-            // Check if timestamps are populated.
-            $count = ImageAnnotation::whereIn('id', $ids)
-                ->whereNotNull('created_at')
-                ->whereNotNull('updated_at')
-                ->count();
-            $this->assertEquals(2, $count);
-
-            $count = ImageAnnotationLabel::whereIn('annotation_id', $ids)
-                ->whereNotNull('created_at')
-                ->whereNotNull('updated_at')
-                ->count();
-            $this->assertEquals(2, $count);
-
-            // Here there are 5 jobs because 3 are generated when the setting up annotations
-            Queue::assertPushed(ProcessAnnotatedImage::class, 5);
-
-            //Jobs should appear in the exact order
-            $idx = 0;
-            Queue::assertPushed(ProcessAnnotatedImage::class, function ($job) use ($expectedValue, &$idx) {
-                match ($idx) {
-                    0 => $this->assertJobIsRight($this->imageAnnotation, $job),
-                    1 => $this->assertJobIsRight($this->imageAnnotation2, $job),
-                    2 => $this->assertJobIsRight($this->fakeAnnotation, $job),
-                    3 => $this->assertJobIsRight($expectedValue[0], $job),
-                    4 => $this->assertJobIsRight($expectedValue[1], $job),
-                };
-
-                $idx += 1;
-
-                return true;
-            });
         } finally {
             File::delete($this->outputFile);
         }
@@ -382,6 +330,7 @@ class PtpJobTest extends TestCase
             $this->volume,
             $this->user,
             $this->uuid,
+            $this->ptpJobEntry->id,
             true,
         );
 
@@ -396,54 +345,17 @@ class PtpJobTest extends TestCase
             $this->assertFalse(File::exists($this->inputFile.'_images.json'));
             $this->assertFalse(File::exists($this->outputFile));
 
-            $imageAnnotationValues = ImageAnnotation::whereIn('image_id', [$this->image->id, $this->image2->id])
-                ->whereNotIn('id', [$this->imageAnnotation->id, $this->imageAnnotation2->id, $this->fakeAnnotation->id])
-                ->select('id', 'points', 'image_id', 'shape_id')
-                ->get();
+            $annotations = PtpAnnotation::where("ptp_job_id", $this->ptpJobEntry->id)->get();
 
-            $ids = $imageAnnotationValues->pluck('id');
+            $this->assertCount(2, $annotations);
 
-            $this->assertEquals(2, count($ids));
+            $this->assertEqualsCanonicalizing([
+                $this->imageAnnotation->id, $this->imageAnnotation2->id],
+                $annotations->pluck("source_annotation_id")->all());
 
-            $expectedValue = [[
-                'id' => $ids[0],
-                'points' => [1, 2, 3, 4],
-                'image_id' => $this->image->id,
-                'shape_id' => Shape::polygonId(),
-            ],
-                [
-                    'id' => $ids[1],
-                    'points' => [1, 2, 3, 4],
-                    'image_id' => $this->image2->id,
-                    'shape_id' => Shape::polygonId(),
-                ]];
-
-            $this->assertEquals($expectedValue, $imageAnnotationValues->toArray());
-
-            $imageAnnotationLabelValues = ImageAnnotationLabel::whereIn('annotation_id', $ids)
-                ->select('label_id', 'user_id')
-                ->get()
-                ->toArray();
-            $expectedLabelValue = [['label_id' => $this->label->id, 'user_id' => $this->user->id], ['label_id' => $this->label2->id, 'user_id' => $this->user->id]];
-            $this->assertEquals($expectedLabelValue, $imageAnnotationLabelValues);
-
-            // Here there are 5 jobs because 3 are generated when the setting up annotations
-            Queue::assertPushed(ProcessAnnotatedImage::class, 5);
-
-            //Jobs should appear in the exact order
-            $idx = 0;
-
-            Queue::assertPushed(ProcessAnnotatedImage::class, function ($job) use ($expectedValue, &$idx) {
-                match ($idx) {
-                    0 => $this->assertJobIsRight($this->imageAnnotation, $job),
-                    1 => $this->assertJobIsRight($this->imageAnnotation2, $job),
-                    2 => $this->assertJobIsRight($this->fakeAnnotation, $job),
-                    3 => $this->assertJobIsRight($expectedValue[0], $job),
-                    4 => $this->assertJobIsRight($expectedValue[1], $job),
-                };
-                $idx += 1;
-                return true;
-            });
+            foreach ($annotations as $annotation) {
+                $this->assertNull($annotation->annotation_id);
+            }
 
         } finally {
             File::delete($this->inputFile.'.json');
@@ -472,12 +384,13 @@ class MockPtpJob extends PtpJob
 
     public function __construct(
         public Volume $volume,
-        public User $user,
-        public string $jobId,
-        public bool $generateOutput = false,
-        public bool $emptyOutput = false,
+        public User   $user,
+        public string $jobUuid,
+        public int $ptpJobEntryId,
+        public bool   $generateOutput = false,
+        public bool   $emptyOutput = false,
     ) {
-        $args = array_slice(func_get_args(), 0, 3, true);
+        $args = array_slice(func_get_args(), 0, 4, true);
 
         parent::__construct(...$args);
     }
