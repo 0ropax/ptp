@@ -63,7 +63,7 @@ class PtpJobFailed extends Notification
             ->line("The Magic SAM point conversion for volume $this->volumeName has failed.");
 
         if (config('app.url')) {
-            $message = $message->action('Show volume', route('volume', $this->volumeId));
+            $message = $message->action('Show PTP jobs', route('volumes-ptp', $this->volumeId));
         }
 
         return $message;
@@ -80,8 +80,8 @@ class PtpJobFailed extends Notification
         $array = [
             'title' => 'Magic SAM point conversion failed',
             'message' => "The Magic SAM point conversion for volume $this->volumeName has failed.",
-            'action' => 'Show volume',
-            'actionLink' => route('volume', $this->volumeId),
+            'action' => 'Show PTP jobs',
+            'actionLink' => route('volumes-ptp', $this->volumeId),
         ];
 
         return $array;

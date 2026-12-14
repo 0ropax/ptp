@@ -36,7 +36,7 @@ class PtpAnnotation extends Model
     ];
 
     /**
-     * Gets the PTP job that belongs to this polygon annotation.
+     * Gets the PTP job that generated this polygon proposal.
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
@@ -69,6 +69,7 @@ class PtpAnnotation extends Model
 
     /**
      * Gets the polygon annotation which was set as permanent through the PTP review process.
+     * The annotation may be null if the proposal was rejected or the polygon was deleted.
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
@@ -76,6 +77,5 @@ class PtpAnnotation extends Model
 
         return $this->belongsTo(ImageAnnotation::class, "annotation_id");
     }
-
 
 }

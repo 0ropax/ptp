@@ -11,7 +11,7 @@ A BIIGLE module for point to polygon conversion.
 3. Add `Biigle\Modules\Ptp\PtpServiceProvider::class` to the `providers` array in `config/app.php`.
 4. Run `php artisan vendor:publish --tag=public` to refresh the public assets of the modules. Do this for every update of this module.
 5. Run `docker-compose exec app php artisan migrate` to create the new database tables.
-6. Configure a storage disk for PTP patches and their SVG overlays. Set the `PTP_PATCH_STORAGE_DISK` variable in the `.env` file to the name of this storage disk. 
+6. Configure a storage disk for PTP patches and their SVG overlays. Set the `PTP_PATCH_STORAGE_DISK` variable in the `.env` file to the name of the configured disk. 
    The content of the storage disk should be publicly accessible. Example for local disk in `config/filesystems.php`:
     ```php
     // PTP_PATCH_STORAGE_DISK
@@ -27,10 +27,21 @@ A BIIGLE module for point to polygon conversion.
     
     Set the following variable in `.env` (optional, as "ptp" is already the default):
 
-    ```dotenv
+    ```
    PTP_PATCH_STORAGE_DISK=ptp
-   ```
-   
+   ``` 
+
+   6.1. Possible alternative for step 6. (Experimental, not properly tested):
+   Since the PTP-Module serves patches and SVG overlays through authenticated routes with volume access checks, a private filesystem disk could also work:
+   Example configuration in `config/filesystems.php`:
+    ```php
+    // PTP_PATCH_STORAGE_DISK
+    'ptp' => [
+        'driver' => 'local',
+        'root' => storage_path('ptp-patches'),
+    ],
+    ```
+   This does not require a public URL or storage link. However, this has not been tested so far. 
 
 ## Configuration
 

@@ -85,6 +85,7 @@ class PtpJob extends BaseJob implements ShouldQueue
      * @param Volume $volume Volume for the PTP Job
      * @param User $user User starting the PtpJob
      * @param string $jobUuid Uuid associated to the job
+     * @param int $ptpJobEntryId ID of the PTP job DB entry
      *
      */
     public function __construct(
@@ -108,8 +109,7 @@ class PtpJob extends BaseJob implements ShouldQueue
      *
      * @return void
      */
-    public function handle()
-    {
+    public function handle() {
 
         $ptpJob = PtpJobModel::findOrFail($this->ptpJobEntryId);
         $conversionChoice = $ptpJob->conversion_options["already_converted_points"];
@@ -117,8 +117,6 @@ class PtpJob extends BaseJob implements ShouldQueue
         $ptpJob->status = "in-progress";
         $ptpJob->save();
 
-
-  /*      throw new \RuntimeException("PTP FAIL");*/
 
         DB::transaction(function () use ($conversionChoice) {
 
@@ -134,7 +132,7 @@ class PtpJob extends BaseJob implements ShouldQueue
                     FileCache::batch($imageData, $callback);
                     $this->uploadConvertedAnnotations();
 
-                    // Generate PTP-Patch job for each image
+                    // Dispatch a job to generate patches for each image
                     foreach ($imageData as $image) {
                         PtpPatchJob::dispatch($image, $this->ptpJobEntryId)->afterCommit();
                     }
@@ -278,7 +276,7 @@ class PtpJob extends BaseJob implements ShouldQueue
     {
         if (File::missing($this->outputFile)) {
             return;
-        } //warum return? TODO
+        }
 
         $insertAnnotations = [];
 
@@ -291,8 +289,6 @@ class PtpJob extends BaseJob implements ShouldQueue
             if (is_null($annotation['points'])) {
                 continue;
             }
-
-            \Log::info("PTP_sourceAnnotationId", ["value" => $annotation["annotation_id"]]);
 
             $newPtpAnnotation = [
                 "ptp_job_id" => $this->ptpJobEntryId,
@@ -317,13 +313,11 @@ class PtpJob extends BaseJob implements ShouldQueue
         }
     }
     /**
-     * Insert chunk of PTP annotations in the DB.
+     * Insert chunk of PTP annotations into the DB.
      *
      * @param array $annotations Annotation to upload
      */
     protected function insertAnnotationChunk(array $annotations): void {
-        \Log::info("PTP_ANNOS VOR INSERT", ["count" => count($annotations), "annotations" => $annotations]);
-
         PtpAnnotation::insert($annotations);
     }
 

@@ -67,11 +67,11 @@ class PtpJobConcluded extends Notification
     {
         $message = (new MailMessage)
             ->subject('Magic SAM point conversion finished')
-            ->line("The Magic SAM point conversion for volume $this->volumeName has concluded successfully. The preview for the possible annotations may still be generated.");
+            ->line("The Magic SAM point conversion for volume $this->volumeName has concluded successfully. The generated polygon proposals are ready for review. Note that some preview images may still be generating.");
 
 
         if (config('app.url')) {
-            $message = $message->action('Show volume', route('volume', $this->volumeId));
+            $message = $message->action('Review the PTP proposals', route('volumes-ptp', $this->volumeId));
         }
 
         return $message;
@@ -87,9 +87,9 @@ class PtpJobConcluded extends Notification
     {
         $array = [
             'title' => 'Magic SAM point conversion finished',
-            'message' => "The Magic SAM point conversion for volume $this->volumeName has concluded successfully. The preview for the possible annotations may still be generated.",
-            'action' => 'Show volume',
-            'actionLink' => route('volume', $this->volumeId),
+            'message' => "The Magic SAM point conversion for volume $this->volumeName has concluded successfully. The generated polygon proposals are ready for review. Note that some preview images may still be generating.",
+            'action' => 'Review the PTP proposals',
+            'actionLink' => route('volumes-ptp', $this->volumeId),
         ];
 
 

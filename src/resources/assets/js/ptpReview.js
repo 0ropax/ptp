@@ -3,6 +3,9 @@ import { Sidebar, SidebarTab, LabelTrees } from "./import.js";
 import PtpPatchGrid from "./ptpPatchGrid.vue";
 import PtpJob from "./api/ptpJob.js";
 
+/**
+ * Handles everything surrounding the PTP Review-Page
+ */
 export default {
     components: {
         sidebar: Sidebar,
@@ -30,7 +33,7 @@ export default {
         if (this.jobStatus === "review-completed") {
             this.annotations.forEach(annotation => {
                 annotation.rejected = annotation.annotation_id === null;
-            })
+            });
         }
     },
 
@@ -63,7 +66,7 @@ export default {
                         window.location.reload();
                     })
                     .catch(() => {
-                        alert("The PTP job could not be saved successfully. An error occurred or it was deleted in the mean time. Please return to the PTP main page.")
+                        alert("The PTP job could not be saved successfully. An error occurred or it was deleted in the mean time. Please return to the PTP main page.");
                     });
             }
         },
@@ -78,15 +81,13 @@ export default {
 
                         sessionStorage.setItem("ptpJobDeleted", response.body);
 
-                        window.location.href = `/volumes/${this.volumeId}/ptp`
+                        window.location.href = `/volumes/${this.volumeId}/ptp`;
 
                     })
                     .catch(() => {
-                      alert("The PTP job could not be deleted successfully.")
+                      alert("The PTP job could not be deleted successfully.");
                 });
             }
-
-
         },
 
         messageBeforePageExit(event) {

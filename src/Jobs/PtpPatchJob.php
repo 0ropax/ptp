@@ -52,56 +52,49 @@ class PtpPatchJob extends ProcessAnnotatedImage {
      */
     public function handlePtpFile(Image $image, string $path): void {
 
-        // All possible polygon annotations belonging to this image
+        // Gets all polygon proposals for this image and job
         $ptpAnnotations = PtpAnnotation::where("ptp_job_id", $this->ptpJobId)
             ->where("image_id", $image->id)
             ->get();
 
-
-        // Only load images with annotations
+        // Only process images with polygon proposals
         if ($ptpAnnotations->isNotEmpty()) {
 
             $vipsImage = VipsImage::newFromFile($path);
-
 
             try {
                 foreach ($ptpAnnotations as $ptpAnnotation) {
 
                     $buffer = $this->getAnnotationPatch($vipsImage, $ptpAnnotation->points, Shape::polygon());
-
                     $targetPath = $this->getPtpPatchTargetPath($image, $ptpAnnotation, config("largo.patch_format"));
                     $this->storePtpPatch($targetPath, $buffer);
-
-
                     $this->createPtpSvg($ptpAnnotation);
 
-
                 }
+
             } finally {
+                // Remove generated files if the PTP job was deleted during processing
                 if (!(PtpJobModel::whereKey($this->ptpJobId)->exists())) {
                     foreach ($ptpAnnotations as $ptpAnnotation) {
 
                         $patchPath = $this->getPtpPatchTargetPath($image, $ptpAnnotation, config("largo.patch_format"));
-
                         $svgPath = $this->getPtpPatchTargetPath($image, $ptpAnnotation, "svg");
-
                         Storage::disk($this->targetDisk)->delete([$patchPath, $svgPath]);
-
 
                     }
                 }
             }
-
-
-
-
-
         }
     }
 
 
     /**
-     * Generate and upload an SVG for the annotation.
+     * Generate and store the SVG overlay for a PTP annotation.
+     *
+     * NOTE: the inherited SVG generation method expects a regular BIIGLE Annotation, but since a PtpAnnotation extends
+     * the Model directly, it does not fit the expected type.
+     * This method is adapted to use a PtpAnnotation and its ID for the storage path, since no permanent ImageAnnotation
+     * exists yet.
      *
      * @param PtpAnnotation $ptpAnnotation
      * @return void
@@ -111,7 +104,6 @@ class PtpPatchJob extends ProcessAnnotatedImage {
 
         $points = $ptpAnnotation->points;
         $shape = Shape::polygon();
-
 
         $thumbWidth = config('thumbnails.width');
         $thumbHeight = config('thumbnails.height');
@@ -133,14 +125,13 @@ class PtpPatchJob extends ProcessAnnotatedImage {
         $targetPath = $this->getPtpPatchTargetPath($this->file, $ptpAnnotation, "svg");
 
         if (Storage::disk($this->targetDisk)->put($targetPath, $svg) === false) {
-            throw new Exception("Failed to save svg to PTP_PATCH_STORAGE_DISK");
-        };
-
+            throw new Exception("Failed to save PTP SVG Overlay.");
+        }
     }
 
 
     /**
-     * Write image data to storage disk.
+     * Store a PTP annotation patch on the configured storage disk
      *
      * @param string $path
      * @param string $buffer
@@ -150,7 +141,7 @@ class PtpPatchJob extends ProcessAnnotatedImage {
     protected function storePtpPatch(string $path, string $buffer): void {
 
         if (Storage::disk($this->targetDisk)->put($path, $buffer) === false) {
-            throw new Exception("Failed to write to PTP_PATCH_STORAGE_DISK");
+            throw new Exception("Failed to save PTP annotation patch.");
         }
     }
 
@@ -167,10 +158,7 @@ class PtpPatchJob extends ProcessAnnotatedImage {
     protected function getPtpPatchTargetPath(VolumeFile $file, PtpAnnotation $ptpAnnotation, string $format): string {
 
         $prefix = fragment_uuid_path($file->uuid);
-
         return "$prefix/{$ptpAnnotation->id}.{$format}";
 
     }
-
-
 }

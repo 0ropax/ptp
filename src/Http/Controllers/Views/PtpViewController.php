@@ -4,37 +4,33 @@ namespace Biigle\Modules\Ptp\Http\Controllers\Views;
 
 
 use Biigle\Http\Controllers\Views\Controller;
-use Illuminate\Http\Request;
 use Biigle\Volume;
-use Biigle\Shape;
-use Biigle\ImageAnnotation;
-use Illuminate\Http\Response;
-use Biigle\LabelTree;
-use Biigle\Role;
-use Biigle\Project;
 use Biigle\Modules\Ptp\Support\PtpPointQuery;
-
 use Biigle\Modules\Ptp\PtpJob as PtpJobModel;
+use Illuminate\Http\Response;
+use Illuminate\Http\Request;
 
 
 /**
  * Controller for the main PTP job page.
- * Loads volume and jobs. Counts the point annotations of the volume.
+ * Loads the volume and its jobs. Counts the point annotations of the volume.
  * Route: /volumes/{id}/ptp
  */
 class PtpViewController extends Controller {
 
     /**
+     *
+     * Display the main PTP job page.
+     *
      * @param Request $request
-     * @param $id
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
+     * @param int $id
      */
-    public function index(Request $request, $id) {
+    public function index(Request $request, int $id) {
 
         $volume = Volume::findOrFail($id);
         $user = $request->user();
 
-        // Every user can access and view the page
+        // Check the volume access, unless the user is a global admin
         if (!$user->can("sudo")) {
             $this->authorize("access", $volume);
         }
@@ -51,10 +47,9 @@ class PtpViewController extends Controller {
         $newestJob = $jobs->first();
 
 
-        // Calculate amount of annotations based on conversion choice
+        // Count point annotations for each conversion choice
         $totalPointCount = PtpPointQuery::getPointsToConvert($volume, "included")->count();
         $remainingPointCount = PtpPointQuery::getPointsToConvert($volume, "ignored")->count();
-
 
 
         return view("ptp::index", compact(

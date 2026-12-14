@@ -1,8 +1,8 @@
-export let handleErrorResponse = biigle.$require('handleErrorResponse');
+export let handleErrorResponse = biigle.$require("handleErrorResponse");
 
-export let Resource = biigle.$require('resource');
+export let Resource = biigle.$require("resource");
 
-export let LoaderMixin = biigle.$require('core.mixins.loader');
+export let LoaderMixin = biigle.$require("core.mixins.loader");
 
 export let ImageGrid = biigle.$require("volumes.components.imageGrid");
 export let ImageGridImage = biigle.$require("volumes.components.imageGridImage");

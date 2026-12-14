@@ -29,11 +29,11 @@ $router->group([
 
 
 $router->group([
-    'middleware' => 'auth',
-    'namespace' => 'Api',
-    'prefix' => 'api/v1'
+    "middleware" => "auth",
+    "namespace" => "Api",
+    "prefix" => "api/v1"
 ], function ($router) {
-    $router->post('send-ptp-job/{id}', 'PtpController@store');
+    $router->post("send-ptp-job/{id}", "PtpController@store");
     $router->post("ptp-jobs/{id}/review", "PtpReviewController@review");
     $router->delete("ptp-jobs/{id}", "PtpReviewController@destroy");
 });

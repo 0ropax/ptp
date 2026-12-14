@@ -33,7 +33,7 @@ return new class extends Migration
 
 
             // Deleting the original point annotation sets this reference to null.
-            // The generated PTP annotation with polygon coordinates are kept.
+            // The generated PTP annotation and its polygon coordinates are retained.
             $table->integer("source_annotation_id")->nullable();
             $table->foreign("source_annotation_id")
                 ->references("id")
@@ -41,7 +41,7 @@ return new class extends Migration
                 ->onDelete("set null");
 
 
-            // Deleting an accepted polygon sets this reference to null.
+            // Deleting an accepted polygon annotation sets this reference to null.
             $table->integer("annotation_id")->nullable();
             $table->foreign("annotation_id")
                 ->references("id")

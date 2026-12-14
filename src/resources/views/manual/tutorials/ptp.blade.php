@@ -1,13 +1,12 @@
+@extends("manual.base")
 
-@extends('manual.base')
+@section("manual-title", "Magic SAM Point Conversion")
 
-@section('manual-title', 'Magic SAM Point Conversion')
-
-@section('manual-content')
+@section("manual-content")
     <div class="row">
         <p class="lead">
             <br>
-            Convert all point annotations of an image volume to polygon annotations using Magic SAM.
+            Convert point annotations of an image volume to polygon annotations using Magic SAM.
         </p>
 
         <p>
@@ -17,88 +16,87 @@
 
         <div class="col-xs-6">
             <p class="text-center text-muted">
-                <a href="{{asset('vendor/ptp/images/manual/points.png')}}"><img src="{{asset('vendor/ptp/images/manual/points.png')}}" width="100%"></a>
+                <a href="{{ asset('vendor/ptp/images/manual/points.png') }}"><img src="{{ asset('vendor/ptp/images/manual/points.png') }}" width="100%"></a>
                 before
             </p>
         </div>
 
         <div class="col-xs-6">
             <p class="text-center text-muted">
-                <a href="{{asset('vendor/ptp/images/manual/polygons.png')}}"><img src="{{asset('vendor/ptp/images/manual/polygons.png')}}" width="100%"></a>
+                <a href="{{ asset('vendor/ptp/images/manual/polygons.png') }}"><img src="{{ asset('vendor/ptp/images/manual/polygons.png') }}" width="100%"></a>
                 after
             </p>
         </div>
 
         <p>
-            Access the PTP tool through the tab with the <button class="btn btn-default btn-xs"><i class="fa fa-hat-wizard" aria-hidden="true"></i></button> icon in the volume overview.
+            Access the PTP tool through the tab with the <button class="btn btn-default btn-xs"><i class="fa fa-hat-wizard"></i></button> icon in the volume overview.
             This will redirect you to the main PTP configuration page.
+        </p>
 
-            <br>
-            In the <strong>Scope of conversion</strong> section, you can choose whether to convert only the point annotations that have not been converted yet or
-            to include all point annotations currently in this volume, including those from previous jobs.
+        <p>
+            In the <strong>Scope of conversion</strong> section, you can choose whether to exclude points that already have an accepted permanent polygon annotation or
+            to include all point annotations currently in this volume, including previously converted points.
 
+            Click the <button class="btn btn-success btn-xs">Create job</button> button below to start the conversion.
+        </p>
 
-            Click on the <button class="btn btn-success btn-xs" aria-hidden="true">Create job</button> button beneath, to start the conversion.
-            <br>
-            <br>
-            Depending on how many images and annotations are included in the volume, the job could take a long time.
-            For this conversion to work optimally, there need to be numerous point annotations for each label of interest.
+        <p>
+            Depending on the number of images and annotations in the volume, the job may take a long time.
+            For optimal results, there need to be numerous point annotations for each label of interest.
             Not all of the points may be converted, depending on the algorithm's ability to detect a valid boundary.
         </p>
 
 
         <br>
-        <p class="lead"> Review page </p>
-
+        <p class="lead">Job status and accessing the review page</p>
         <p>
             You will receive a notification once the conversion is finished. You can also view the status of the job in the job list at the top of the PTP configuration page.
-            <br>
-            Jobs which are ready for review are highlighted.
-                <div class="list-group">
-                        <a class="list-group-item list-group-item-warning">
-                            Job #1 created
-                            <span> 1 min ago </span>
-                            <span class="pull-right"> waiting-for-review</span>
-                        </a>
-                </div>
-            Clicking on such an entry will open the review page.
-            <br>
-            <br>
+            Jobs that are ready for review are highlighted:
+        </p>
 
-            The review page displays the thumbnails of the polygon proposals that SAM successfully generated using the selected point annotations based on the previously selected conversion option.
+        <div class="list-group">
+                <a class="list-group-item list-group-item-warning">
+                    Job #1 created
+                    <span> 1 min ago </span>
+                    <span class="pull-right"> waiting-for-review</span>
+                </a>
+        </div>
+        <p>
+            Clicking on such an entry will open the review page.
+        </p>
+
+        <p>
+            The review page displays the thumbnails of the polygon proposals that were successfully generated with SAM, based on the selected conversion option.
             <br>
             <br>
-            You can use the <strong>Label Tree </strong> <i class="fa fa-tags" aria-hidden="true"></i> tab in the sidebar to filter the proposals by label.
+            You can use the <strong>Label Tree </strong> <i class="fa fa-tags"></i> tab in the sidebar to filter the proposals by label.
             Click a label to select it; click it again to clear the filter.
         </p>
 
 
         <br>
-        <p class="lead"> Review the proposals </p>
-
+        <p class="lead">Review the proposals</p>
         <p>
-            To reject a polygon proposal, you can click on its thumbnail. Clicking it again will undo the selection.
-            <br>
-
-            After you selected all the polygon proposals you want to dismiss, you can finish the review by clicking the <button class="btn btn-success btn-xs" aria-hidden="true">Finish review</button>
+            To reject a polygon proposal, click on its thumbnail. Clicking it again will undo the selection.
+            After selecting all the polygon proposals you want to reject, you can finish the review by clicking the <button class="btn btn-success btn-xs">Finish review</button>
             button in the <strong>Job information</strong> tab in the sidebar.
-            All accepted polygons are saved as permanent polygon annotations in the volume. All dismissed annotations are discarded.
+            All accepted polygon proposals are saved as permanent polygon annotations in the volume. Rejected proposals are not saved as permanent annotations.
             <br>
 
-            <strong> The review cannot be modified after confirmation. </strong>
+            <strong>The review cannot be modified after confirmation.</strong>
             <br>
             <br>
-            The existing point annotations will not be deleted as part of a conversion job. To delete the point annotations you can browse
-            them in <a href="{{route('manual-tutorials', ['largo', 'largo'])}}">Largo</a> and filter the annotations by shape.
+            The original point annotations are retained and not deleted during the conversion or review process. To delete the point annotations you can browse
+            them in <a href="{{ route('manual-tutorials', ['largo', 'largo']) }}">Largo</a> and filter the annotations by shape.
         </p>
+
 
         <br>
-        <p class="lead"> Deleting a conversion job </p>
-
+        <p class="lead">Deleting a conversion job</p>
         <p>
-            If you want to delete a conversion job, you can do so as long as the review hasn't been finished,
-            by clicking the <button class="btn btn-danger btn-xs" aria-hidden="true">Delete this job</button> button in the sidebar.
+            You can delete a conversion job if it has failed or is waiting-for-review,
+            by clicking the <button class="btn btn-danger btn-xs">Delete this job</button> button in the sidebar of the review page.
+            Jobs that are still running or have been reviewed cannot be deleted.
         </p>
-
     </div>
 @endsection

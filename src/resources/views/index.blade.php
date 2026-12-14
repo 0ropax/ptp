@@ -1,16 +1,15 @@
 @extends("app")
 @section("title", "{$volume->name} PTP")
 
-@section('navbar')
+@section("navbar")
     <div class="navbar-text navbar-volumes-breadcrumbs">
-        @include('volumes.partials.projectsBreadcrumb', ['projects' => $volume->projects])
+        @include("volumes.partials.projectsBreadcrumb", ["projects" => $volume->projects])
             /
-            <a href="{{  route('volume', $volume->id)  }}"> {{  $volume->name  }}</a>
+            <a href="{{ route("volume", $volume->id) }}"> {{ $volume->name }}</a>
             /
             <strong> PTP </strong>
     </div>
 @endsection
-
 
 
 @push("scripts")
@@ -23,11 +22,11 @@
 
     </script>
 
-    {{  vite_hot(base_path('vendor/biigle/ptp/hot'), ['src/resources/assets/js/main.js'], 'vendor/ptp')  }}
+    {{ vite_hot(base_path("vendor/biigle/ptp/hot"), ["src/resources/assets/js/main.js"], "vendor/ptp") }}
 @endpush
 
 
-@section('content')
+@section("content")
 
     <div class="container">
         <div class="col-sm-8 col-sm-offset-2 col-lg-6 col-lg-offset-3">

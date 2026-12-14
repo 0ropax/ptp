@@ -1,4 +1,4 @@
-import PtpForm from './ptpForm.vue';
+import PtpForm from "./ptpForm.vue";
 import PtpReview from "./ptpReview.js";
 
 

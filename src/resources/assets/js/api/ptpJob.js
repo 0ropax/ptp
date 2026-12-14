@@ -7,7 +7,7 @@ export default Resource("api/v1/send-ptp-job{/id}", {}, {
         url: "api/v1/ptp-jobs{/id}/review",
     },
 
-   destroy: {
+    destroy: {
         method: "DELETE",
         url: "api/v1/ptp-jobs{/id}",
     },

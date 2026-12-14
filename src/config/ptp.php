@@ -27,9 +27,9 @@ return [
     'ptp_script' => __DIR__.'/../resources/scripts/ptp.py',
 
     /*
-    | Path to the storage disk for PTP patches and their SVG overlays.
+    | Filesystem disk used to store PTP patches and their SVG overlays.
     */
-    "patch_storage_disk" => env("PTP_PATCH_STORAGE_DISK", "ptp"),
+    'patch_storage_disk' => env('PTP_PATCH_STORAGE_DISK', 'ptp'),
 
     /*
     | Path for temporary files

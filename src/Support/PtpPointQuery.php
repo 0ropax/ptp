@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 
 /**
- * Helper class to build queries for usage in the PTP conversion workflow.
+ * Helper class to build queries used in the PTP conversion workflow.
  */
 class PtpPointQuery {
 
@@ -33,8 +33,8 @@ class PtpPointQuery {
 
         if ($conversionOption === "ignored") {
             // Find points that have already been converted.
-            // In case a successfully generated polygon has been deleted, its annotation id is set to null
-            // and the source point is not counted as successful anymore.
+            // In case a permanent polygon has been deleted, its annotation id is set to null
+            // and the source point is not counted as successfully converted anymore.
             $successfulPolygonIds = PtpJobModel::join("ptp_annotations", "ptp_annotations.ptp_job_id", "=", "ptp_jobs.id")
                     ->where("ptp_jobs.volume_id", $volume->id)
                     ->whereNotNull("ptp_annotations.annotation_id")

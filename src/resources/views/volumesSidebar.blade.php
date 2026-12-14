@@ -9,7 +9,7 @@
         <sidebar-tab name="ptp"
                      icon="hat-wizard"
                      title="Convert Points to Polygons"
-                     href="{{  route("volumes-ptp", $volume->id)  }}">
+                     href="{{ route("volumes-ptp", $volume->id) }}">
         </sidebar-tab>
     @endif
 @endif

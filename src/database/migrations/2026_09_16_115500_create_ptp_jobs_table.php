@@ -16,8 +16,7 @@ return new class extends Migration
         /*
        | A PTP job is created whenever a user wants to perform the point-to-polygon
        | conversion for a volume using SAM. For each volume there can only be one
-       | PTP job in the 'pending' or 'in-progress' state at a time. All project
-       | editors, experts or admins can create and review PTP jobs.
+       | PTP job in the 'pending' or 'in-progress' state at a time.
        */
         Schema::create("ptp_jobs", function (Blueprint $table) {
             $table->increments("id");

@@ -14,29 +14,33 @@ use Ramsey\Uuid\Uuid;
 
 
 /**
- * Controller used for creating a PTP Job Chain
+ * Controller used to create and dispatch PTP conversion jobs.
  */
 class PtpController extends Controller
 {
     /**
-     * Generate Point to Polygon Job for the specified volume
+     * Start a Point-to-Polygon conversion Job for the specified volume.
      *
+     * @param Request $request
+     * @param int $volumeId
+     * @return void
+     * @throws Exception
      * @api {post} send-ptp-job/:id Submit point conversion job
      * @apiGroup Volumes
      * @apiName StorePtpJob
      * @apiPermission projectEditor
-     * @apiDescription This will start a Magic SAM point conversion job for all point annotations in the volume.
+     * @apiDescription This will start a Magic SAM point conversion job for this volume.
+     * The user can choose to convert all points in this volume or exclude the ones which
+     * already have an accepted polygon annotation.
      * This is not available for volumes with very large images and video volumes.
-     * Only one job can be submitted at a time for each volume.
-     *
+     * Only one job can be active per volume at a time.
+     * @apiParam {String="ignored","included"} converted_points_sam
+     * Refers to the conversion option chosen by the user.
      * @apiParam {Number} id The volume ID.
      *
-     * @param  $request
-     * @param $volumeId
-     * @return void
      */
-    public function store(Request $request, int $volumeId)
-    {
+    public function store(Request $request, int $volumeId) {
+
         $volume = Volume::findOrFail($volumeId);
         $this->authorize('edit-in', $volume);
 
@@ -65,17 +69,17 @@ class PtpController extends Controller
 
 
         try {
-            // Create PTP job object and data set
+            // Create PTP job DB entry
             $ptpJobEntry = PtpJobModel::create([
                 "volume_id" => $volumeId,
                 "status" => "pending",
                 "conversion_options" => ["already_converted_points" => $conversionChoice],
             ]);
 
-            // Register PTP job for this volume
+            // Register running PTP job for this volume
             $jobUuid = $this->setUniquePtpJob($volume);
 
-            // Object for queue worker
+            // Create and dispatch the conversion job
             $job = new PtpConversionJob($volume, $request->user(), $jobUuid, $ptpJobEntry->id);
             Queue::connection(config('ptp.job_connection'))
                 ->pushOn(config('ptp.job_queue'), $job);

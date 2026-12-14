@@ -32,7 +32,7 @@
         <div v-if="selectedLabel && filteredAnnotations.length === 0"
              v-cloak
              class="text-info position-text-in-grid">
-            There are no annotations with the label <strong v-text="selectedLabel.name"></strong>.
+            There are no polygon proposals with the label <strong v-text="selectedLabel.name"></strong>.
         </div>
     @endif
 
@@ -55,7 +55,7 @@
                 @if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "review-completed")
                     <span class="label label-success">conversion finished</span>
                 @elseif($ptpJob->status === "failed" )
-                    <span class="label label-failed">conversion failed</span>
+                    <span class="label label-danger">conversion failed</span>
                 @else
                     <span class="label label-default">not finished</span>
                 @endif
@@ -113,7 +113,6 @@
                         </tr>
                     @endif
                 @endif
-
                 </tbody>
             </table>
 
@@ -123,18 +122,17 @@
                 class="btn btn-success btn-block"
                 style="margin-bottom: 10px;"
                 @click="finishReviewPtp"
-                :disabled="locked"
+                :disabled="locked" || annotations.length === 0
                 @if($ptpJob->status === "review-completed")
-                    title="This job has already been reviewed"
+                    title="This job has already been reviewed."
                 @elseif($ptpJob->status === "pending" || $ptpJob->status === "in-progress")
-                    title="Please wait for the conversion job to finish"
+                    title="Please wait for the conversion job to finish."
                 @elseif($ptpJob->status === "failed")
                     title="This job cannot be reviewed because the conversion job failed."
                 @endif
                 >
                 Finish review
             </button>
-
 
 
             <!--- Delete the PTP job Button --->
@@ -148,7 +146,8 @@
                     <button class="btn btn-danger"
                             @click="deletePtpJob"
                             :disabled="!userCanEditVolume"
-                            type="button">Delete this job</button>
+                            type="button">Delete this job
+                    </button>
                 </div>
             @endif
 
@@ -195,7 +194,7 @@
     .ptp-content-message {
         display: flex;
         flex-flow: column;
-        justify-content:center;
+        justify-content: center;
         align-items: center;
         width: 100%;
         height: 100%;
@@ -214,9 +213,9 @@
     }
 
     .position-text-in-grid {
-        position:absolute;
+        position: absolute;
         top: 50%;
-        left:50%;
+        left: 50%;
         transform: translate(-50%, -50%);
     }
 
