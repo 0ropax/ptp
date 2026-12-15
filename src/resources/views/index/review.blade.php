@@ -122,7 +122,7 @@
                 class="btn btn-success btn-block"
                 style="margin-bottom: 10px;"
                 @click="finishReviewPtp"
-                :disabled="locked" || annotations.length === 0
+                :disabled="locked || annotations.length === 0"
                 @if($ptpJob->status === "review-completed")
                     title="This job has already been reviewed."
                 @elseif($ptpJob->status === "pending" || $ptpJob->status === "in-progress")

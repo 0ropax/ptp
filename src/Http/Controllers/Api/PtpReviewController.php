@@ -23,11 +23,10 @@ use Illuminate\Support\Facades\Storage;
 class PtpReviewController extends Controller {
 
     /**
-     * Return the PTP annotations and label tree based on the permission of the user.
+     * Display the PTP review page with the annotations and label tree.
      *
      * @param Request $request
      * @param int $id
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
      */
     public function showReviewPage(Request $request, int $id) {
 
@@ -43,12 +42,12 @@ class PtpReviewController extends Controller {
             abort(Response::HTTP_NOT_FOUND);
         }
 
-        // Only show labels user is allowed to see
+        // Only show label trees the user is allowed to see
         if ($user->can('sudo')) {
             // Global admins have no restrictions.
             $projectIds = $volume->projects()->pluck('id');
         } else {
-            // Array of all project IDs that the user and the image have in common
+            // Collection of all project IDs that the user and the volume have in common
             // and where the user is editor, expert, guest or admin.
             $projectIds = Project::inCommon($user, $volume->id, [
                 Role::editorId(),
@@ -89,7 +88,6 @@ class PtpReviewController extends Controller {
      * @param string $uuid
      * @param int $id
      * @param string|null $type
-     * @return \Symfony\Component\HttpFoundation\StreamedResponse
      */
     public function showPatch(Request $request, string $uuid, int $id, ?string $type = null) {
 
@@ -97,15 +95,12 @@ class PtpReviewController extends Controller {
         $image = $ptpAnnotation->image;
         $volume = $image->volume;
 
-
         if (!$request->user()->can("sudo")) {
             $this->authorize("access", $volume);
         }
-
         if ($image->uuid !== $uuid) {
             abort(404);
         }
-
         if ($type === "svg") {
             $format = "svg";
         } else {
@@ -116,7 +111,6 @@ class PtpReviewController extends Controller {
         $path = "{$prefix}/{$id}.{$format}";
 
         return Storage::disk(config('ptp.patch_storage_disk'))->response($path);
-
     }
 
 
@@ -154,6 +148,7 @@ class PtpReviewController extends Controller {
         $result = DB::transaction(function () use ($id, $rejIds, $request) {
             $accepted = 0;
 
+            // Prevents multiple users from saving same review (after it was already saved by one)
             $job = PtpJob::where("id", $id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -162,6 +157,7 @@ class PtpReviewController extends Controller {
                 abort(400);
             }
 
+            // All proposals that are not in the rejected array are automatically accepted
             $acceptedAnnotations = PtpAnnotation::where("ptp_job_id", $id)
                 ->whereNotIn("id", $rejIds)
                 ->with("label")
@@ -178,7 +174,7 @@ class PtpReviewController extends Controller {
 
                 $imageAnnotation = new ImageAnnotation();
                 $imageAnnotation->points = $ptpAnnotation->points;
-                $imageAnnotation->image_id = $ptpAnnotation["image_id"];
+                $imageAnnotation->image_id = $ptpAnnotation->image_id;
                 $imageAnnotation->shape_id = $polygonShapeId;
                 $imageAnnotation->save();
 
@@ -187,7 +183,7 @@ class PtpReviewController extends Controller {
 
                 $imageAnnotationLabel = new ImageAnnotationLabel();
                 $imageAnnotationLabel->annotation_id = $imageAnnotation->id;
-                $imageAnnotationLabel->label_id = $ptpAnnotation["label_id"];
+                $imageAnnotationLabel->label_id = $ptpAnnotation->label_id;
                 $imageAnnotationLabel->user_id = $request->user()->id;
                 $imageAnnotationLabel->confidence = 1.0;
                 $imageAnnotationLabel->save();
@@ -214,7 +210,6 @@ class PtpReviewController extends Controller {
      *
      * @param Request $request
      * @param int $id
-     * @return
      * @throws \Throwable
      */
     public function destroy(Request $request, int $id) {
@@ -236,6 +231,7 @@ class PtpReviewController extends Controller {
 
             if ($ptpJob->status === "waiting-for-review" || $ptpJob->status === "failed") {
 
+                // Load the PtpAnnotations to maintain enough information so the patches can be deleted later
                 $ptpAnnotations = $ptpJob->annotations()
                     ->with("image")
                     ->get();
@@ -245,7 +241,7 @@ class PtpReviewController extends Controller {
                 return $ptpAnnotations;
 
             } else {
-                abort(403, "The job cannot be deleted in this state. ");
+                abort(403, "The job cannot be deleted in this state.");
             }
 
         });
