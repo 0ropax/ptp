@@ -1,8 +1,11 @@
 {
   "src/resources/assets/js/main.js": {
-    "file": "assets/main-eDdS8SA4.js",
+    "file": "assets/main-DXYxWZez.js",
     "name": "main",
     "src": "src/resources/assets/js/main.js",
-    "isEntry": true
+    "isEntry": true,
+    "css": [
+      "assets/main-DeIqMzKb.css"
+    ]
   }
 }
